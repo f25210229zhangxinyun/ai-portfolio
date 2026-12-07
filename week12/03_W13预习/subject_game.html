@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>成语接龙 · 情绪标签版</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;justify-content:center;align-items:center;
+       font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:#f5f7fa;color:#222;}
+  .app{width:min(92vw,420px);background:#fff;border-radius:20px;padding:24px;
+       box-shadow:0 10px 30px rgba(0,0,0,.08);}
+  h1{font-size:18px;margin:0 0 4px;}
+  .sub{font-size:12px;color:#888;margin-bottom:18px;}
+  .stage{display:flex;align-items:center;gap:14px;margin-bottom:16px;}
+  .face{font-size:52px;line-height:1;transition:transform .2s;}
+  .bubble{flex:1;background:#eef4ff;border-radius:14px;padding:12px 14px;font-size:14px;
+          line-height:1.6;min-height:44px;position:relative;}
+  .bubble:before{content:"";position:absolute;left:-6px;top:18px;border:6px solid transparent;
+                 border-right-color:#eef4ff;}
+  .tag{display:inline-block;margin-top:8px;font-size:12px;padding:2px 8px;border-radius:10px;background:#e6ecf7;}
+  .card{background:#fafbfd;border:1px solid #eceff5;border-radius:12px;padding:14px;text-align:center;}
+  .card .w{font-size:26px;letter-spacing:4px;font-weight:600;}
+  .card .hint{font-size:12px;color:#999;margin-top:6px;}
+  .row{display:flex;gap:8px;margin-top:14px;}
+  input{flex:1;padding:12px;border:1px solid #dfe3ea;border-radius:10px;font-size:16px;outline:none;}
+  input:focus{border-color:#7aa2f7;}
+  button{padding:12px 18px;border:none;border-radius:10px;background:#4c7cf3;color:#fff;
+         font-size:15px;cursor:pointer;}
+  button:disabled{background:#c3cede;cursor:not-allowed;}
+  .foot{display:flex;justify-content:space-between;font-size:13px;color:#666;margin-top:14px;}
+  .chain{font-size:13px;color:#666;line-height:1.9;margin-top:8px;word-break:break-all;}
+  .chain b{color:#4c7cf3;font-weight:600;}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>成语接龙</h1>
+  <div class="sub">输入一个以「当前成语末字」开头的成语，试试能接多长。</div>
+
+  <div class="stage">
+    <div class="face" id="face">😊</div>
+    <div class="bubble" id="bubble">
+      <span id="msg">准备好了吗？点下面的成语开始。</span>
+      <div><span class="tag" id="tag">情绪：鼓励</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="w" id="current">——</div>
+    <div class="hint" id="hint">请以该成语的末字开头</div>
+  </div>
+
+  <div class="row">
+    <input id="input" placeholder="输入成语，如：人山人海" maxlength="8">
+    <button id="btn">接龙</button>
+  </div>
+
+  <div class="foot">
+    <span>得分：<b id="score">0</b></span>
+    <span>连击：<b id="combo">0</b></span>
+  </div>
+  <div class="chain" id="chain"></div>
+</div>
+
+<script>
+// ===== 词库：只需首字与末字，接龙判定完全靠这两个字段 =====
+const BANK = [
+  {w:"一心一意",f:"一",l:"意"}, {w:"一鸣惊人",f:"一",l:"人"},
+  {w:"人山人海",f:"人",l:"海"}, {w:"海阔天空",f:"海",l:"空"},
+  {w:"空前绝后",f:"空",l:"后"}, {w:"后来居上",f:"后",l:"上"},
+  {w:"上下一心",f:"上",l:"心"}, {w:"心平气和",f:"心",l:"和"},
+  {w:"和风细雨",f:"和",l:"雨"}, {w:"雨过天晴",f:"雨",l:"晴"},
+  {w:"意味深长",f:"意",l:"长"}, {w:"长驱直入",f:"长",l:"入"},
+  {w:"入木三分",f:"入",l:"分"}, {w:"分秒必争",f:"分",l:"争"},
+  {w:"争先恐后",f:"争",l:"后"}, {w:"手到擒来",f:"手",l:"来"},
+  {w:"来日方长",f:"来",l:"长"}, {w:"长年累月",f:"长",l:"月"},
+  {w:"月明星稀",f:"月",l:"稀"}, {w:"守株待兔",f:"守",l:"兔"},
+  {w:"兔死狐悲",f:"兔",l:"悲"}, {w:"悲欢离合",f:"悲",l:"合"},
+  {w:"合情合理",f:"合",l:"理"}, {w:"理直气壮",f:"理",l:"壮"},
+  {w:"万事如意",f:"万",l:"意"}, {w:"水滴石穿",f:"水",l:"穿"},
+  {w:"穿针引线",f:"穿",l:"线"}, {w:"画龙点睛",f:"画",l:"睛"},
+  {w:"睛明眼亮",f:"睛",l:"亮"}, {w:"亮甲精兵",f:"亮",l:"兵"}
+];
+
+// ===== 核心状态 =====
+const EMO = {鼓励:["😊","#eef4ff"], 讲解:["ℹ️","#eef7f0"], 纠错:["⚠️","#fff3e8"]};
+let cur = null, used = [], score = 0, combo = 0, playing = false;
+
+const $ = id => document.getElementById(id);
+
+// ===== 判定 1：这个词库里有没有以某字开头的成语 =====
+function nextOf(ch){ return BANK.filter(x => x.f === ch && !used.includes(x.w)); }
+
+// ===== 判定 2：接龙是否成立（这就是 54 行的关键三行）=====
+function check(word){
+  if(!word) return {ok:false, emo:"讲解", tip:"先输入一个成语再提交。"};
+  if(used.includes(word)) return {ok:false, emo:"讲解", tip:`「${word}」已经用过啦，换一个试试。`};
+  const item = BANK.find(x => x.w === word);
+  if(!item) return {ok:false, emo:"讲解", tip:`「${word}」不在本局词库里，换一个我能认得的。`};
+  if(item.f !== cur.l) return {ok:false, emo:"纠错", tip:`「${word}」开头是「${item.f}」，要接「${cur.l}」，首字不对哦。`};
+  return {ok:true, emo:"鼓励", tip:`漂亮！「${cur.w}」→「${word}」，接上了。`, item};
+}
+
+// ===== 渲染气泡与情绪标签 =====
+function say(text, emo){
+  const [face, bg] = EMO[emo];
+  $("face").textContent = face;
+  $("face").style.transform = "scale(1.15)";
+  setTimeout(() => $("face").style.transform = "scale(1)", 180);
+  $("bubble").style.background = bg;
+  $("msg").textContent = text;
+  $("tag").textContent = "情绪：" + emo;
+}
+
+// ===== 开局：随机挑一个还有下家的成语 =====
+function start(){
+  const pool = BANK.filter(x => nextOf(x.l).length > 0);
+  cur = pool[Math.floor(Math.random() * pool.length)];
+  used = [cur.w]; score = 0; combo = 0; playing = true;
+  $("score").textContent = 0; $("combo").textContent = 0;
+  $("chain").innerHTML = `<b>${cur.w}</b>`;
+  $("current").textContent = cur.w;
+  $("hint").textContent = `请以「${cur.l}」开头`;
+  $("input").value = ""; $("btn").disabled = false; $("input").focus();
+  say("开局成语已给出，接一个吧。", "鼓励");
+}
+
+// ===== 提交一轮 =====
+function submit(){
+  if(!playing) return start();
+  const word = $("input").value.trim().replace(/[，。,.\s]/g, "");
+  const r = check(word);
+  if(!r.ok){ combo = 0; $("combo").textContent = 0; say(r.tip, r.emo); return; }
+  used.push(word); score += 10 + combo * 2; combo++;
+  $("score").textContent = score; $("combo").textContent = combo;
+  $("chain").innerHTML += ` → <b>${word}</b>`;
+  $("input").value = "";
+  const next = nextOf(r.item.l);
+  if(next.length === 0){ // 你把它接死了，本局结束
+    playing = false; $("btn").disabled = true; $("hint").textContent = "本局结束";
+    say(`${r.tip} 没有成语能接「${r.item.l}」了，本局得分 ${score}，点按钮再来一局。`, "鼓励");
+    $("btn").disabled = false; $("btn").textContent = "再来一局";
+    return;
+  }
+  cur = r.item;
+  $("current").textContent = cur.w;
+  $("hint").textContent = `请以「${cur.l}」开头`;
+  say(r.tip, r.emo);
+}
+
+$("btn").addEventListener("click", submit);
+$("input").addEventListener("keydown", e => { if(e.key === "Enter") submit(); });
+start();
+</script>
+</body>
+</html>
