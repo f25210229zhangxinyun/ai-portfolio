@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>成语接龙 · 华文小助手</title>
+    <style>
+        body {
+            font-family: "Microsoft Yahei", sans-serif;
+            max-width: 600px;
+            margin: 40px auto;
+            padding: 0 20px;
+            background-color: #f0f7ff;
+        }
+        h1 {
+            color:#2c5c97;
+            text-align:center;
+        }
+        #box {
+            font-size:32px;
+            text-align:center;
+            padding:20px;
+            background:#ffffff;
+            border-radius:12px;
+            margin:20px 0;
+            box-shadow: 0 2px 8px #0000001a;
+        }
+        input {
+            width:100%;
+            box-sizing:border-box;
+            font-size:18px;
+            padding:12px;
+            border-radius:8px;
+            border:1px solid #bcd0e8;
+        }
+        button {
+            width:100%;
+            margin-top:12px;
+            padding:12px;
+            font-size:18px;
+            background:#2c5c97;
+            color:white;
+            border:none;
+            border-radius:8px;
+        }
+        #tip {
+            font-size:18px;
+            margin:16px 0;
+        }
+        #score {
+            font-size:20px;
+            font-weight:bold;
+        }
+        /* L1形象表情区域 增强线 */
+        #avatar-area{
+            margin:16px 0;
+            text-align:center;
+        }
+        #avatar-img{
+            width:100px;
+            height:100px;
+            /* 这里替换为你的表情图片路径，答对/答错/提示三张图 */
+        }
+        .avatar-tip{
+            margin-top:8px;
+        }
+    </style>
+</head>
+<body>
+<h1>成语接龙 · 华文小助手</h1>
+
+<div id="avatar-area">
+    <img id="avatar-img" alt="助手表情" onerror="avatarFallback()">
+    <div class="avatar-tip"></div>
+</div>
+
+<div id="box">愚公移山</div>
+<input id="ans" placeholder="接一个成语（首字 = 上一成语尾字）">
+<button onclick="check()">提交</button>
+<p id="tip"></p>
+<p id="score">得分：0</p>
+
+<script>
+// 游戏状态变量
+let last = "山";
+let score = 0;
+let used = ["愚公移山"];
+
+// ========== L1 情绪标签 -> 表情映射（W12情绪标签）增强线 ==========
+const emotionMap = {
+    "鼓励": {img:"avatar_happy.png", text:"太棒啦，接对咯！"},
+    "纠错": {img:"avatar_wrong.png", text:"再仔细看看规则哦"},
+    "讲解": {img:"avatar_tip.png", text:"请留意接龙要求"}
+};
+// 降级：图片加载失败回退纯文本
+function avatarFallback(){
+    document.querySelector("#avatar-img").style.display = "none";
+}
+// 根据情绪标签切换形象
+function setAvatar(emotionLabel){
+    const mapItem = emotionMap[emotionLabel];
+    if(!mapItem) return;
+    const imgDom = document.querySelector("#avatar-img");
+    imgDom.src = mapItem.img;
+    document.querySelector(".avatar-tip").innerText = mapItem.text;
+}
+
+// ========== 核心判定函数 check ==========
+function check(){
+    const w = document.getElementById("ans").value.trim();
+    const tip = document.getElementById("tip");
+    const scoreDom = document.getElementById("score");
+    const boxDom = document.getElementById("box");
+    const inputDom = document.getElementById("ans");
+
+    //关卡1：非空
+    if(!w){
+        tip.innerText = "请输入一个成语";
+        setAvatar("讲解");
+        return;
+    }
+    //关卡2：长度4个字
+    if(w.length < 4){
+        tip.innerText = "成语一般为 4 个字，请检查";
+        setAvatar("讲解");
+        return;
+    }
+    //关卡3：判断是否重复使用
+    if(used.indexOf(w) >= 0){
+        tip.innerText = "这个成语已经用过啦，换一个";
+        setAvatar("纠错");
+        return;
+    }
+    //关卡4：核心接龙判定
+    if(w[0] === last){
+        //答对分支
+        score +=10;
+        used.push(w);
+        last = w[w.length-1];
+        boxDom.innerText = w;
+        tip.innerText = "✓ 回答正确！";
+        setAvatar("鼓励");
+        scoreDom.innerText = "得分：" + score;
+        inputDom.value = "";
+    }else{
+        //答错分支
+        tip.innerText = "✗ 首字应为「" + last + "」";
+        setAvatar("纠错");
+    }
+}
+</script>
+</body>
+</html>
