@@ -1,0 +1,12 @@
+--- a/transcribe.py
++++ b/transcribe.py
+@@ -42,6 +42,7 @@ def transcribe_audio(audio_path):
+-    segments, info = model.transcribe(audio_path)
++    segments, info = model.transcribe(audio_path, word_timestamps=True)
+
+--- a/output_formatter.py
++++ b/output_formatter.py
+@@ -12,4 +12,12 @@ def format_result(segments):
++    report["speech_speed"] = speech_speed
++    report["pause_list"] = pause_records
+     return json.dumps(report, ensure_ascii=False, indent=2)
